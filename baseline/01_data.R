@@ -98,3 +98,10 @@ mean(base_papier$incertitude)
 
 # Corrélation entre les deux mesures d'incertitude (papier : environ 0,24)
 cor(base_vix$incertitude, base_vix$vix)
+
+
+##### COMMENTAIRES ####
+# La corrélation entre les deux mesures d'incertitude n'est pas la même que dans le papier original 0.28 vs 0.24; Cependant, lorsqu'on utilise
+# le VXO sur toute la période et pas seulement avant 1990, on retrouve une corrélation de 0.24.
+
+
