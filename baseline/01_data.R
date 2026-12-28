@@ -12,6 +12,13 @@ chomage <- read_excel("Data/UNRATE.xlsx", sheet = "Monthly")
 names(chomage) <- c("date", "chomage")
 chomage$date <- as.Date(chomage$date)
 
+# Octobre 2025 : valeur imputée, PAS une valeur officielle.
+# L'enquête auprès des ménages n'a pas eu lieu (shutdown du gouvernement
+# américain), donc le BLS n'a jamais publié de taux de chômage pour ce mois.
+# On prend la moyenne de septembre (4,4) et de novembre (4,5), soit 4,45.
+sept <- chomage$chomage[chomage$date == as.Date("2025-09-01")]
+nov <- chomage$chomage[chomage$date == as.Date("2025-11-01")]
+chomage$chomage[chomage$date == as.Date("2025-10-01")] <- (sept + nov) / 2
 
 # 2. Taux T-bill 3 mois ----
 
@@ -25,6 +32,16 @@ tbill$date <- as.Date(tbill$date)
 cpi <- read_excel("Data/CPIAUCSL.xlsx", sheet = "Monthly")
 names(cpi) <- c("date", "cpi")
 cpi$date <- as.Date(cpi$date)
+
+# Octobre 2025 : valeur imputée, PAS une valeur officielle.
+# Le BLS n'a pas collecté les prix (shutdown) et n'a pas publié le CPI du mois.
+# On prend la moyenne géométrique de septembre et novembre : c'est la méthode
+# que le BLS utilise lui-même pour combler ce mois dans ses calculs de
+# désaisonnalisation.
+# Source : https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm
+sept <- cpi$cpi[cpi$date == as.Date("2025-09-01")]
+nov <- cpi$cpi[cpi$date == as.Date("2025-11-01")]
+cpi$cpi[cpi$date == as.Date("2025-10-01")] <- sqrt(sept * nov)
 
 cpi$cpi_un_an_avant <- lag(cpi$cpi, 12)
 cpi$inflation <- 100 * (cpi$cpi - cpi$cpi_un_an_avant) / cpi$cpi_un_an_avant
