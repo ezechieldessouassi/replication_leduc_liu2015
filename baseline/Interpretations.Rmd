@@ -1,0 +1,281 @@
+---
+title: "Interpretation"
+author: "Varnel TIENTCHEU"
+date: "2026-12-28"
+output: html_document
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, out.width = "100%")
+```
+
+# L'essentiel
+
+Leduc et Liu montrent qu'une hausse de l'incertitude **augmente le chômage** et **fait baisser l'inflation**. Les deux effets réunis sont la signature d'un choc de demande négatif. Selon eux, ce résultat ne dépend pas de la mesure d'incertitude utilisée, enquête Michigan ou VIX.
+
+Nous prolongeons leurs données d'octobre 2013 à octobre 2026. Trois résultats en sortent :
+
+1. **Jusqu'en 2019, tout tient.** Les réponses gardent le même signe, la même forme et une ampleur proche.
+2. **La hausse du chômage résiste à l'ajout des années 2020-2026**, avec les deux mesures, dès lors qu'on traite le Covid. Avec Michigan, elle est plus faible que dans le papier.
+3. **La baisse de l'inflation ne résiste qu'avec le VIX.** Avec Michigan, elle n'est presque plus jamais significative. Le changement se produit au premier semestre 2021, quand l'inflation repart.
+
+Sur l'échantillon long, l'interprétation « choc de demande » dépend donc de la mesure choisie, ce qui n'était pas le cas dans le papier.
+
+# Comment lire les résultats
+
+Le modèle est celui du papier : un BVAR mensuel à quatre variables (incertitude, chômage, inflation, taux à 3 mois), avec un prior plat et une identification de Cholesky. Nous utilisons 12 retards.
+
+- **Choc** : une hausse d'un écart-type de l'incertitude. Le mois 0 est le mois du choc. Sur les graphiques, l'axe commence à 1 : le mois 18 du texte y est donc à la position 19.
+- **Significatif** : la bande à 90 % ne contient pas zéro. Les durées sont comptées sur 48 mois.
+- **Unités** : les réponses du chômage, de l'inflation et du taux sont en points de pourcentage.
+
+Chaque extension est estimée sur trois échantillons :
+
+| Échantillon | À quoi il sert |
+|---|---|
+| Jusqu'en 2019 | Voir si le résultat du papier tient avant le Covid |
+| Jusqu'en 2026 | Voir ce qui se passe si on ne traite pas le Covid |
+| Jusqu'en 2026, avec indicatrices | Neutraliser les chocs de mars à août 2020 (une indicatrice par mois) |
+
+La troisième ligne est celle que nous privilégions pour interpréter la période complète.
+
+# Figure 1 : les deux mesures d'incertitude
+
+```{r figure1}
+knitr::include_graphics("output/figure1_extension.png")
+```
+
+## Ce que disent les auteurs
+
+Les deux séries montent pendant les récessions, mais elles sont peu corrélées : environ 0,24 entre janvier 1986 et octobre 2013. Les auteurs citent la fin 2012 (*fiscal cliff*), où les ménages restent inquiets alors que le VIX est très bas. Ils avancent une explication : le VIX ne regarde que les 30 jours à venir.
+
+## Ce que donne l'extension
+
+```{r correlations}
+donnees <- read.csv("output/data_monthly.csv")
+donnees$date <- as.Date(donnees$date)
+
+# Corrélation entre Michigan et le VIX entre deux dates
+correlation <- function(debut, fin, sans_covid = FALSE) {
+  periode <- donnees[donnees$date >= as.Date(debut) & donnees$date <= as.Date(fin), ]
+  if (sans_covid) {
+    covid <- periode$date >= as.Date("2020-03-01") & periode$date <= as.Date("2020-08-01")
+    periode <- periode[!covid, ]
+  }
+  round(cor(periode$incertitude, periode$vix), 2)
+}
+
+tableau <- data.frame(
+  periode = c("1986:1 - 2013:10 (période du papier)",
+              "1986:1 - 2026:10 (période complète)",
+              "2013:11 - 2026:10 (extension)",
+              "2013:11 - 2026:10, sans mars-août 2020",
+              "2013:11 - 2019:12",
+              "2021:1 - 2026:10"),
+  correlation = c(correlation("1986-01-01", "2013-10-01"),
+                  correlation("1986-01-01", "2026-10-01"),
+                  correlation("2013-11-01", "2026-10-01"),
+                  correlation("2013-11-01", "2026-10-01", sans_covid = TRUE),
+                  correlation("2013-11-01", "2019-12-01"),
+                  correlation("2021-01-01", "2026-10-01"))
+)
+
+knitr::kable(tableau, col.names = c("Période", "Corrélation Michigan - VIX"))
+```
+
+**Sur la période du papier, nous trouvons 0,28 au lieu de 0,24.** L'écart vient de la série de volatilité. Nous suivons le texte du papier (VXO avant 1990, puis VIX). Avec le VXO sur toute la période, nous retrouvons 0,24, et la courbe publiée se superpose alors à la nôtre. Les auteurs ont donc très probablement utilisé le VXO partout.
+
+**Sur la période récente, la corrélation monte à 0,48, mais c'est surtout l'effet du Covid.** Sans les six mois de mars à août 2020, elle retombe à 0,29. Entre 2013 et 2019, elle est même négative (-0,18). Le constat des auteurs tient : les deux mesures bougent ensemble dans les grandes crises et divergent le reste du temps.
+
+Trois épisodes récents illustrent cette divergence :
+
+- **2020-2021.** Le VIX bondit à 57,7 dès mars 2020, puis redescend vite. Michigan culmine à 23 en avril et reste entre 13 et 18 de juillet 2020 à février 2021. Son pic dépasse nettement celui de 2008-2009, contrairement au VIX (en moyenne mobile, comme sur la figure).
+- **2022.** L'inflation dépasse 8 % et la Fed relève ses taux. Le VIX se tient entre 22 et 30, alors que Michigan reste bas, entre 2 et 7.
+- **Avril 2025.** Le VIX monte à 32, Michigan seulement à 5.
+
+## Mise en perspective
+
+L'épisode de 2022 rappelle ce que mesure Michigan : la part des ménages qui citent un avenir incertain pour expliquer que le moment est mauvais pour acheter une voiture. En 2022, ils ont pu citer plutôt les prix ou les taux. C'est une hypothèse, que nous n'avons pas testée.
+
+Dans le papier, cette faible corrélation renforce le résultat : deux mesures très différentes conduisent à la même conclusion. Notre extension montre l'autre face : si les mesures diffèrent, leurs effets estimés peuvent aussi diverger. C'est ce qui arrive pour l'inflation après 2020.
+
+# Figure 2 : choc d'incertitude des ménages (Michigan)
+
+```{r figure2}
+knitr::include_graphics("output/figure2_extension.png")
+```
+
+## Ce que disent les auteurs
+
+Après le choc, le chômage augmente pendant environ trois ans, avec un pic vers 18 mois. L'inflation baisse, avec un creux vers 20 mois ; la baisse devient significative au bout d'environ huit mois et le reste environ deux ans. Ils en concluent que l'incertitude agit par la demande.
+
+Notre réplication retrouve ces résultats : choc de 1,35 (papier : 1,36) et pic du chômage de 0,163 au mois 18, comme dans le papier.
+
+## Ce que donne l'extension
+
+| | Réplication 1978-2013 | 1978-2019 | 1978-2026 | 1978-2026, indicatrices |
+|---|---|---|---|---|
+| Taille du choc | 1,35 | 1,31 | 1,46 | 1,30 |
+| Pic du chômage | 0,163 (mois 18) | 0,141 (mois 18) | 0,252 (mois 1) | 0,105 (mois 10) |
+| Chômage significatif | 37 mois | 35 mois | 33 mois | 30 mois |
+| Creux de l'inflation | -0,179 (mois 24) | -0,160 (mois 25) | -0,090 (mois 10) | -0,101 (mois 11) |
+| Inflation significative | 24 mois | 28 mois | 1 mois | 1 mois |
+| Creux du taux | -0,329 (mois 19) | -0,295 (mois 24) | -0,245 (mois 15) | -0,238 (mois 18) |
+
+**Jusqu'en 2019, le papier est confirmé.** Le pic du chômage est un peu plus faible, mais le profil est le même et l'inflation baisse significativement pendant 28 mois.
+
+**Sans traiter le Covid, la réponse du chômage est déformée.** Elle bondit dès le premier mois au lieu de monter progressivement. En avril 2020, l'incertitude et le chômage ont explosé en même temps à cause de la pandémie. Comme l'incertitude est placée en premier, le modèle lui attribue ce mouvement commun. Ce pic de 0,252 ne doit donc pas se lire comme un effet plus fort de l'incertitude.
+
+**Avec les indicatrices, le chômage retrouve sa forme en cloche.** Le pic est plus précoce et inférieur d'environ un tiers à celui du papier.
+
+**L'inflation, elle, ne retrouve pas sa réponse.** La médiane baisse encore la première année, puis revient vers zéro. Elle n'est presque jamais significative.
+
+## Quand la baisse de l'inflation disparaît-elle ?
+
+Nous avons réestimé le modèle avec indicatrices en faisant varier la date de fin :
+
+| Fin de l'échantillon | Creux de l'inflation | Inflation significative | Pic du chômage |
+|---|---|---|---|
+| Décembre 2020 | -0,178 | 34 mois | 0,136 |
+| Juin 2021 | -0,084 | 0 mois | 0,122 |
+| Décembre 2021 | -0,090 | 0 mois | 0,127 |
+| Décembre 2022 | -0,104 | 0 mois | 0,116 |
+| Décembre 2023 | -0,106 | 3 mois | 0,111 |
+| Octobre 2026 | -0,100 | 3 mois | 0,105 |
+
+*Les tirages diffèrent de ceux du tableau précédent, d'où 3 mois au lieu de 1 sur la période complète : la bande touche presque zéro.*
+
+Six mois de données suffisent à effacer le résultat. Entre décembre 2020 et juin 2021, l'inflation passe de 1,3 % à 5,3 %, juste après une longue période où Michigan était à plus de trois fois sa moyenne d'avant 2020. Le modèle voit donc une forte incertitude suivie d'une forte hausse des prix, soit l'inverse de la relation passée.
+
+## Mise en perspective
+
+Cela ne prouve pas que l'incertitude soit devenue inflationniste. La hausse des prix de 2021 est souvent attribuée à d'autres causes : blocages de l'offre, relance budgétaire, énergie. Aucune ne figure dans le modèle, qui peut donc attribuer à l'incertitude passée un mouvement venu d'ailleurs. Cette lecture est compatible avec la date de la rupture, mais nous ne l'avons pas testée directement.
+
+L'effet sur le chômage est donc le résultat solide du papier, et l'effet sur l'inflation mesuré avec Michigan son résultat fragile.
+
+# Figure 3 : l'incertitude placée en dernier
+
+```{r figure3}
+knitr::include_graphics("output/figure3_extension.png")
+```
+
+## Ce que disent les auteurs
+
+Placer l'incertitude en premier suppose que les ménages ne connaissent pas encore les chiffres du mois quand ils répondent. Ils pourraient toutefois observer d'autres signaux. Les auteurs la placent donc en dernier : elle peut réagir à tout dans le mois, mais n'a aucun effet immédiat sur les autres variables. Ils concluent que leurs résultats tiennent.
+
+Notre réplication va dans le même sens : pic du chômage de 0,148 (contre 0,163 en Figure 2) et creux de l'inflation de -0,178 (contre -0,179).
+
+**Un point à signaler.** La Figure 3 publiée ne semble pas correspondre au choc annoncé. Le chômage y réagit dès le mois 0 (+0,145), ce qui est impossible quand l'incertitude est en dernier. La figure ressemble de près à notre réponse à un choc de *chômage*. Cela ne remet pas en cause la conclusion des auteurs, puisque nous la retrouvons avec le bon choc. Nous n'avons vérifié que la version de travail de mai 2015, pas l'article publié.
+
+## Ce que donne l'extension
+
+| | Réplication 1978-2013 | 1978-2019 | 1978-2026 | 1978-2026, indicatrices |
+|---|---|---|---|---|
+| Taille du choc | 1,34 | 1,30 | 1,32 | 1,29 |
+| Pic du chômage | 0,148 (mois 19) | 0,123 (mois 18) | 0,074 (mois 11) | 0,091 (mois 10) |
+| Chômage significatif | 36 mois | 33 mois | 4 mois | 28 mois |
+| Creux de l'inflation | -0,178 (mois 25) | -0,165 (mois 25) | -0,051 (mois 10) | -0,088 (mois 10) |
+| Inflation significative | 30 mois | 35 mois | 1 mois | 3 mois |
+| Creux du taux | -0,315 (mois 24) | -0,289 (mois 24) | -0,184 (mois 18) | -0,216 (mois 18) |
+
+**Jusqu'en 2019, l'ordre des variables compte peu.** Le pic du chômage passe de 0,141 à 0,123, et l'inflation baisse autant.
+
+**Sans traiter le Covid, l'ordre change tout.** Le pic du chômage vaut 0,252 quand l'incertitude est en premier et 0,074 quand elle est en dernier. Le mouvement commun du printemps 2020 est attribué à l'incertitude dans le premier cas, au chômage dans le second. Les données mensuelles ne permettent pas de trancher.
+
+**Avec les indicatrices, les deux ordres se rapprochent à nouveau** : 0,105 et 0,091.
+
+## Mise en perspective
+
+La robustesse à l'ordre des variables, défendue par les auteurs, tient donc aussi sur la période longue, à condition de traiter le Covid. L'écart entre 0,252 et 0,074 est notre meilleur argument pour utiliser les indicatrices.
+
+La disparition de la baisse de l'inflation se retrouve ici aussi. Elle ne vient donc pas de l'ordre choisi en Figure 2.
+
+# Figure 4 : choc de VIX
+
+```{r figure4}
+knitr::include_graphics("output/figure4_extension.png")
+```
+
+## Ce que disent les auteurs
+
+Avec le VIX à la place de Michigan (à partir de 1986), un choc d'incertitude augmente encore le chômage, pendant environ deux ans, et fait baisser l'inflation, pendant une quinzaine de mois. C'est leur argument principal pour dire que le résultat ne dépend pas de la mesure.
+
+Notre réplication est proche, avec un choc un peu plus petit (3,59 contre 3,82) et un pic du chômage de 0,106 (contre 0,110). Le creux du taux est moins marqué (-0,134 contre -0,154). Avec le VXO sur toute la période, nous retrouvons -0,154.
+
+## Ce que donne l'extension
+
+| | Réplication 1986-2013 | 1986-2019 | 1986-2026 | 1986-2026, indicatrices |
+|---|---|---|---|---|
+| Taille du choc | 3,59 | 3,50 | 3,89 | 3,47 |
+| Pic du chômage | 0,106 (mois 12) | 0,107 (mois 15) | 0,222 (mois 2) | 0,103 (mois 15) |
+| Chômage significatif | 23 mois | 28 mois | 26 mois | 31 mois |
+| Creux de l'inflation | -0,169 (mois 5) | -0,161 (mois 9) | -0,205 (mois 10) | -0,164 (mois 10) |
+| Inflation significative | 13 mois | 13 mois | 14 mois | 13 mois |
+| Creux du taux | -0,134 (mois 12) | -0,117 (mois 12) | -0,142 (mois 20) | -0,103 (mois 20) |
+
+**Le résultat du papier tient sur toute la période.** Avec les indicatrices, le chômage et l'inflation réagissent presque comme en 1986-2013. Le Covid non traité gonfle là encore la réponse du chômage.
+
+**La rupture de 2021 n'apparaît pas.** Quelle que soit la date de fin choisie entre décembre 2020 et octobre 2026, l'inflation baisse significativement pendant 13 mois.
+
+**L'effet sur l'inflation est rapide et temporaire.** Il est significatif du mois 1 au mois 13, puis disparaît. Avec Michigan, sur la période du papier, il était plus lent (mois 7 à 30).
+
+## Pourquoi le VIX et Michigan divergent-ils ?
+
+**La date de départ n'explique pas tout.** Michigan commence en 1978 et le VIX en 1986. Nous avons donc réestimé le modèle avec Michigan à partir de 1986 :
+
+| Michigan, à partir de 1986 | 1986-2013 | 1986-2019 | 1986-2026, indicatrices |
+|---|---|---|---|
+| Pic du chômage | 0,077 (18 mois signif.) | 0,060 (16 mois) | 0,064 (21 mois) |
+| Creux de l'inflation | -0,088 (9 mois signif.) | -0,074 (29 mois) | -0,052 (0 mois) |
+
+- Sans les années 1978-1985, les effets de Michigan sont environ deux fois plus faibles. Une partie de l'ampleur trouvée par les auteurs vient donc de cette période, marquée par deux récessions et la désinflation de Volcker.
+- Même à partir de 1986, la baisse de l'inflation disparaît quand on ajoute 2020-2026. À dates identiques, elle reste significative avec le VIX : c'est bien la mesure qui fait la différence.
+
+**Une explication possible est la persistance de Michigan en 2020-2021.** D'octobre 2020 à février 2021, juste avant le retour de l'inflation, Michigan valait en moyenne 13,6, soit 3,4 fois sa moyenne de 1986-2019. Le VIX valait 25, soit seulement 1,3 fois la sienne. L'épisode pèse donc bien plus dans l'estimation avec Michigan.
+
+# Mise en perspective : toujours un choc de demande ?
+
+| Affirmation des auteurs | Jusqu'en 2019 | Jusqu'en 2026, avec indicatrices |
+|---|---|---|
+| Les deux mesures sont peu corrélées | Oui (0,24) | Oui hors Covid (0,25) ; 0,30 en tout |
+| L'incertitude augmente le chômage | Oui | Oui, plus faiblement avec Michigan |
+| L'incertitude fait baisser l'inflation | Oui | Oui avec le VIX, non établi avec Michigan |
+| L'ordre des variables ne change pas la conclusion | Oui | Oui |
+| La mesure ne change pas la conclusion | Oui | **Non, pour l'inflation** |
+
+*Les corrélations portent sur la période commençant en 1986.*
+
+**Ce qui reste solide.** Une hausse de l'incertitude est suivie d'une hausse du chômage dans toutes nos estimations. Le taux d'intérêt baisse aussi partout, ce qui correspond à une politique monétaire qui réagit à une demande plus faible.
+
+**Ce qui devient fragile.** C'est la baisse de l'inflation qui distingue un choc de demande d'un choc d'offre, car le chômage augmente dans les deux cas. Sans elle, les résultats obtenus avec Michigan ne suffisent plus à parler de choc de demande.
+
+**Le lien avec le modèle théorique.** Dans le modèle des auteurs, l'incertitude agit par deux canaux : la demande, liée à la rigidité des prix, et l'attente (*option value*), les entreprises repoussant leurs embauches. Une hausse du chômage sans baisse nette de l'inflation est compatible avec un canal de demande moins visible. Elle l'est tout autant avec un canal de demande intact mais masqué par les chocs d'offre de 2021. Notre VAR ne permet pas de choisir.
+
+**Notre conclusion.** L'extension ne contredit pas Leduc et Liu, elle précise la portée de leur résultat. Leur conclusion vaut pour 1978-2019 et reste vraie avec le VIX jusqu'en 2026. Avec l'enquête Michigan, elle ne survit pas au retour de l'inflation en 2021.
+
+# Limites
+
+- **Les bandes sont larges.** Nous comparons des estimations dont les intervalles se recouvrent souvent, sans tester formellement leurs différences.
+- **« Non significatif » ne veut pas dire « nul ».** Avec Michigan, la médiane de l'inflation reste négative la première année.
+- **Les indicatrices ne règlent pas tout.** Elles neutralisent les chocs de mars à août 2020, mais ces valeurs extrêmes restent présentes dans les retards des mois suivants. Le choix des mois joue aussi : le pic du chômage de la Figure 2 vaut 0,072 si elles s'arrêtent en juin et 0,112 si elles vont jusqu'en décembre. La conclusion sur l'inflation ne change pas.
+- **Le modèle suppose des relations stables pendant 48 ans.** C'est une hypothèse forte, avec la période Volcker, les taux proches de zéro et le choc de 2021-2022.
+
+# À signaler dans le rapport
+
+| Choix ou écart | Détail |
+|---|---|
+| Début de Michigan | Février 1978, car janvier est absent du fichier (le papier part de janvier) |
+| Volatilité | VXO avant 1990 puis VIX, comme dans le texte ; les courbes publiées correspondent au VXO partout |
+| Retards | 12, car le papier ne précise pas son choix et c'est ce qui se rapproche le plus de sa Figure 2 |
+| Degrés de liberté | T plutôt que T - k, car cela reproduit mieux les chiffres publiés |
+| Figure 3 | La figure publiée semble montrer un choc de chômage |
+| Octobre 2025 | Chômage et inflation imputés : aucune valeur officielle à cause du *shutdown* |
+
+**Résultats qui ne sont pas encore dans le code du dépôt.** Ils viennent de tests ponctuels et devront être ajoutés aux scripts, ou retirés, avant le rendu :
+
+- la volatilité mesurée par le VXO sur toute la période ;
+- Michigan à partir de 1986 ;
+- la date de fin variable (décembre 2020 à octobre 2026) ;
+- les autres dates de fin pour les indicatrices Covid ;
+- la comparaison de la Figure 3 publiée avec un choc de chômage.
